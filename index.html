@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1D9E75">
+<meta name="description" content="Medicine inventory manager — supplier receipts, store dispatches, pricing & expiry tracking.">
+<title>MedStock — Medicine Inventory</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+
+<style>
+/* ── Reset & tokens ─────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#1D9E75;--teal-l:#E1F5EE;--teal-d:#085041;--teal-mid:#0F6E56;
+  --amber:#BA7517;--amber-l:#FAEEDA;
+  --red:#E24B4A;--red-l:#FCEBEB;
+  --blue:#185FA5;--blue-l:#E6F1FB;
+  --bg:#f9f9f7;--surface:#ffffff;--border:rgba(0,0,0,.1);
+  --text:#1a1a18;--text2:#6b6b65;--text3:#9a9a94;
+  --radius:10px;--shadow:0 1px 3px rgba(0,0,0,.07),0 4px 12px rgba(0,0,0,.04);
+  --font:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#111110;--surface:#1c1c1a;--border:rgba(255,255,255,.09);
+  --text:#f0ede8;--text2:#9a9a94;--text3:#66665f;
+  --teal-l:#04342C;--teal-d:#9FE1CB;--amber-l:#412402;
+  --red-l:#501313;--blue-l:#042C53;
+}}
+html{font-family:var(--font);font-size:14px;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+body{min-height:100vh}
+
+/* ── Layout ─────────────────────────────────────────── */
+.app{max-width:1300px;margin:0 auto;padding:0 0 3rem}
+header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.5rem;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;gap:8px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;color:var(--teal)}
+.logo svg{flex-shrink:0}
+.hdr-right{display:flex;gap:6px;flex-wrap:wrap}
+.offline-badge{background:#FEF3CD;color:#856404;font-size:11px;padding:3px 10px;border-radius:20px;display:none}
+.offline-badge.visible{display:inline-flex;align-items:center;gap:4px}
+
+/* ── Buttons ────────────────────────────────────────── */
+button{cursor:pointer;font-family:var(--font);font-size:13px;font-weight:500;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);color:var(--text);padding:7px 14px;transition:all .15s;white-space:nowrap}
+button:hover{background:var(--bg)}
+button:active{transform:scale(.98)}
+.btn-primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn-primary:hover{background:var(--teal-mid);border-color:var(--teal-mid)}
+.btn-danger{background:var(--red-l);color:var(--red);border-color:var(--red)}
+.btn-icon{padding:6px 10px;font-size:15px;line-height:1}
+
+/* ── Metrics ────────────────────────────────────────── */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:1.25rem 1.5rem}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1.1rem;box-shadow:var(--shadow)}
+.mc .lbl{font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.mc .val{font-size:24px;font-weight:600}
+.mc .val.green{color:var(--teal)}
+.mc .val.amber{color:var(--amber)}
+.mc .val.red{color:var(--red)}
+.mc .val.blue{color:var(--blue)}
+
+/* ── Toolbar ────────────────────────────────────────── */
+.toolbar{display:flex;gap:8px;padding:.25rem 1.5rem .75rem;flex-wrap:wrap;align-items:center}
+.search-wrap{flex:1;min-width:180px;position:relative}
+.search-wrap input{width:100%;padding:7px 10px 7px 32px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:13px;font-family:var(--font)}
+.search-wrap input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(29,158,117,.12)}
+.si{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none;font-size:15px}
+select{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:13px;font-family:var(--font);cursor:pointer}
+select:focus{outline:none;border-color:var(--teal)}
+
+/* ── Tabs ────────────────────────────────────────────── */
+.tabs{display:flex;gap:2px;padding:0 1.5rem;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border)}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--text2);border-radius:0;transition:all .15s;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--teal);border-bottom-color:var(--teal)}
+.tab:active{transform:none}
+
+/* ── Table ───────────────────────────────────────────── */
+.table-outer{overflow-x:auto;padding:0 1.5rem}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:780px}
+th{text-align:left;padding:10px 10px;font-size:11px;font-weight:600;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
+th:hover{color:var(--teal)}
+th .sort-arrow{opacity:.35;margin-left:3px}
+th.sorted .sort-arrow{opacity:1;color:var(--teal)}
+td{padding:10px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--bg)}
+.name-cell strong{font-weight:600}
+.note-txt{font-size:11px;color:var(--text2);margin-top:1px}
+.mono{font-family:var(--mono);font-size:12px}
+.qty-cell{font-weight:600;font-size:15px}
+.profit-pos{color:var(--teal);font-weight:600}
+.profit-neg{color:var(--red);font-weight:600}
+
+/* ── Badges ──────────────────────────────────────────── */
+.badge{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;white-space:nowrap;display:inline-block}
+.badge-ok{background:var(--teal-l);color:var(--teal-d)}
+.badge-warn{background:var(--amber-l);color:var(--amber)}
+.badge-exp{background:var(--red-l);color:var(--red)}
+
+/* ── Action buttons ──────────────────────────────────── */
+.acts{display:flex;gap:4px}
+.acts button{padding:5px 9px;font-size:14px;border-radius:8px}
+
+/* ── Empty state ─────────────────────────────────────── */
+.empty{text-align:center;padding:4rem 1rem;color:var(--text2)}
+.empty-icon{font-size:42px;margin-bottom:.75rem;opacity:.4}
+.empty p{font-size:14px;margin-bottom:1rem}
+
+/* ── Modal ───────────────────────────────────────────── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:500;padding:1rem}
+.modal{background:var(--surface);border-radius:14px;padding:1.75rem;width:min(560px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);border:1px solid var(--border)}
+.modal h3{font-size:17px;font-weight:600;margin-bottom:1.5rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.04em}
+.field input,.field select,.field textarea{padding:8px 11px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;font-family:var(--font);transition:border-color .15s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(29,158,117,.12)}
+.sec-sep{grid-column:1/-1;border:none;border-top:1px solid var(--border);margin:6px 0}
+.sec-lbl{grid-column:1/-1;font-size:11px;font-weight:600;color:var(--teal);text-transform:uppercase;letter-spacing:.06em}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border)}
+.span2{grid-column:1/-1}
+
+/* ── Toast ───────────────────────────────────────────── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--teal);color:#fff;padding:10px 18px;border-radius:var(--radius);font-size:13px;font-weight:500;box-shadow:var(--shadow);z-index:999;transform:translateY(80px);opacity:0;transition:all .3s}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ── Install banner ──────────────────────────────────── */
+#installBanner{display:none;align-items:center;justify-content:space-between;background:var(--teal-l);border-bottom:1px solid rgba(29,158,117,.2);padding:.75rem 1.5rem;gap:10px;flex-wrap:wrap}
+#installBanner.visible{display:flex}
+#installBanner p{font-size:13px;color:var(--teal-d);font-weight:500}
+
+/* ── Print styles ────────────────────────────────────── */
+@media print{
+  body{background:#fff;color:#000;font-size:11px}
+  header,.toolbar,.tabs,.hdr-right,.acts,.toast,#installBanner,.no-print{display:none!important}
+  .app{max-width:100%;padding:0}
+  .metrics{padding:.5rem 0}
+  .mc{box-shadow:none;border:1px solid #ccc}
+  .table-outer{padding:0}
+  table{min-width:unset;font-size:10px}
+  th,td{padding:5px 6px}
+  tbody tr:hover td{background:none}
+  .print-header{display:block!important}
+}
+.print-header{display:none;margin-bottom:1rem;border-bottom:2px solid #1D9E75;padding-bottom:.75rem}
+.print-header h1{font-size:20px;color:#1D9E75;font-weight:700}
+.print-header p{font-size:11px;color:#666;margin-top:3px}
+
+/* ── Report modal ────────────────────────────────────── */
+.report-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.25rem}
+.report-option{border:1px solid var(--border);border-radius:var(--radius);padding:1rem;cursor:pointer;transition:all .15s;text-align:left;background:var(--surface)}
+.report-option:hover,.report-option.selected{border-color:var(--teal);background:var(--teal-l)}
+.report-option h4{font-size:13px;font-weight:600;margin-bottom:3px;color:var(--text)}
+.report-option p{font-size:11px;color:var(--text2)}
+.report-option .icon{font-size:20px;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<div id="installBanner">
+  <p>📱 Install MedStock on your device for offline access!</p>
+  <div style="display:flex;gap:6px">
+    <button class="btn-primary" onclick="installApp()">Install</button>
+    <button onclick="document.getElementById('installBanner').classList.remove('visible')">✕</button>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Print header (only visible when printing) -->
+  <div class="print-header" id="printHeader">
+    <h1>MedStock — Medicine Inventory Report</h1>
+    <p id="printMeta"></p>
+  </div>
+
+  <header>
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+        <rect width="30" height="30" rx="8" fill="#1D9E75"/>
+        <rect x="13" y="5" width="4" height="20" rx="2" fill="white"/>
+        <rect x="5" y="13" width="20" height="4" rx="2" fill="white"/>
+      </svg>
+      MedStock
+    </div>
+    <span class="offline-badge" id="offlineBadge">⚠ Offline</span>
+    <div class="hdr-right">
+      <button onclick="showReportModal()">🖨 Print report</button>
+      <button class="btn-primary" onclick="showModal()">+ Add medicine</button>
+      <button onclick="backupData()">↓ Backup</button>
+      <button onclick="document.getElementById('restoreFile').click()">↑ Restore</button>
+      <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreData(event)">
+    </div>
+  </header>
+
+  <div class="metrics" id="metricsRow"></div>
+
+  <div class="tabs" id="tabsRow">
+    <button class="tab active" data-tab="all" onclick="switchTab(this)">All medicines</button>
+    <button class="tab" data-tab="supplier" onclick="switchTab(this)">From supplier</button>
+    <button class="tab" data-tab="store" onclick="switchTab(this)">To medical store</button>
+    <button class="tab" data-tab="expiring" onclick="switchTab(this)">⚠ Expiring soon</button>
+    <button class="tab" data-tab="expired" onclick="switchTab(this)">✕ Expired</button>
+  </div>
+
+  <div class="toolbar no-print">
+    <div class="search-wrap">
+      <span class="si">🔍</span>
+      <input id="searchBox" type="text" placeholder="Search name, batch, supplier, store…" oninput="renderTable()">
+    </div>
+    <select id="sortBy" onchange="renderTable()">
+      <option value="name">Sort: Name A–Z</option>
+      <option value="expiry">Sort: Expiry earliest</option>
+      <option value="qty_desc">Sort: Qty high–low</option>
+      <option value="profit">Sort: Profit high–low</option>
+      <option value="added">Sort: Recently added</option>
+    </select>
+  </div>
+
+  <div class="table-outer">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th onclick="colSort('name')">Medicine <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('type')">Type <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('batch')">Batch <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('qty')">Qty <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('expiry')">Expiry <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('buy')">Purchase ₹ <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('sell')">Sell ₹ <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('profit')">Profit <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('supplier')">Supplier <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('store')">Medical store <span class="sort-arrow">↕</span></th>
+          <th onclick="colSort('status')">Status <span class="sort-arrow">↕</span></th>
+          <th class="no-print"></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg" style="display:none">
+      <div class="empty-icon">💊</div>
+      <p>No medicines found. Add one to get started.</p>
+      <button class="btn-primary" onclick="showModal()">+ Add first medicine</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Modal -->
+<div class="modal-bg" id="modalBg" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="modalTitle">Add medicine</h3>
+    <div class="form-grid">
+      <div class="sec-lbl">Medicine details</div>
+      <div class="field"><label>Name *</label><input id="f_name" placeholder="e.g. Paracetamol 500mg"></div>
+      <div class="field"><label>Type</label>
+        <select id="f_type">
+          <option>Tablet</option><option>Capsule</option><option>Syrup</option>
+          <option>Injection</option><option>Cream</option><option>Drops</option><option>Other</option>
+        </select>
+      </div>
+      <div class="field"><label>Batch no.</label><input id="f_batch" placeholder="e.g. BT2025-001"></div>
+      <div class="field"><label>Quantity *</label><input id="f_qty" type="number" min="0" placeholder="0"></div>
+      <div class="field"><label>Expiry date *</label><input id="f_expiry" type="month"></div>
+      <div class="field"><label>Manufacturer</label><input id="f_mfr" placeholder="e.g. Sun Pharma"></div>
+      <hr class="sec-sep">
+      <div class="sec-lbl">Pricing</div>
+      <div class="field"><label>Purchase price ₹ (per unit)</label><input id="f_buy" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Selling price ₹ (per unit)</label><input id="f_sell" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <hr class="sec-sep">
+      <div class="sec-lbl">Supply chain</div>
+      <div class="field"><label>Received from (supplier)</label><input id="f_supplier" placeholder="Supplier name"></div>
+      <div class="field"><label>Given to (medical store)</label><input id="f_store" placeholder="Store name"></div>
+      <div class="field"><label>Received date</label><input id="f_recDate" type="date"></div>
+      <div class="field"><label>Dispatch date</label><input id="f_dispDate" type="date"></div>
+      <div class="field span2"><label>Notes</label><input id="f_notes" placeholder="Optional notes"></div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveMedicine()">Save medicine</button>
+    </div>
+  </div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal-bg" id="reportModalBg" style="display:none" onclick="if(event.target===this)closeReportModal()">
+  <div class="modal">
+    <h3>🖨 Print / Export report</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:1.25rem">Choose what to include in the printed report:</p>
+    <div class="report-grid">
+      <button class="report-option selected" data-rep="all" onclick="selectReport(this)">
+        <div class="icon">📋</div>
+        <h4>Full inventory</h4>
+        <p>All medicines with complete details</p>
+      </button>
+      <button class="report-option" data-rep="supplier" onclick="selectReport(this)">
+        <div class="icon">🚚</div>
+        <h4>Supplier receipts</h4>
+        <p>Medicines received from suppliers</p>
+      </button>
+      <button class="report-option" data-rep="store" onclick="selectReport(this)">
+        <div class="icon">🏪</div>
+        <h4>Store dispatches</h4>
+        <p>Medicines sent to medical stores</p>
+      </button>
+      <button class="report-option" data-rep="expiring" onclick="selectReport(this)">
+        <div class="icon">⚠</div>
+        <h4>Expiring soon</h4>
+        <p>Medicines expiring within 90 days</p>
+      </button>
+      <button class="report-option" data-rep="expired" onclick="selectReport(this)">
+        <div class="icon">✕</div>
+        <h4>Expired stock</h4>
+        <p>All expired medicine records</p>
+      </button>
+      <button class="report-option" data-rep="profit" onclick="selectReport(this)">
+        <div class="icon">📈</div>
+        <h4>Profit summary</h4>
+        <p>Pricing and profit per medicine</p>
+      </button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:.75rem 1rem;background:var(--bg);border-radius:var(--radius);margin-bottom:1rem">
+      <label style="font-size:13px;color:var(--text2);font-weight:500">Filter by supplier:</label>
+      <select id="repSupplierFilter" style="flex:1">
+        <option value="">All suppliers</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeReportModal()">Cancel</button>
+      <button onclick="downloadCSV()" style="margin-right:auto">↓ Export CSV</button>
+      <button class="btn-primary" onclick="doPrint()">🖨 Print</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA LAYER
+════════════════════════════════════════════════════════ */
+const STORE_KEY = 'medstock_v2';
+let medicines = [];
+let editId = null;
+let currentTab = 'all';
+let sortCol = 'added';
+let sortDir = -1;
+let selectedReport = 'all';
+
+function load(){
+  try{ medicines = JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); }
+  catch(e){ medicines=[]; }
+}
+function save(){
+  localStorage.setItem(STORE_KEY, JSON.stringify(medicines));
+}
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════════ */
+function expiryStatus(expStr){
+  if(!expStr) return 'ok';
+  const now = new Date(); now.setDate(1); now.setHours(0,0,0,0);
+  const exp = new Date(expStr+'-01');
+  const diff = (exp - now)/(1000*60*60*24);
+  if(diff < 0) return 'expired';
+  if(diff <= 90) return 'expiring';
+  return 'ok';
+}
+function fmtMonth(s){
+  if(!s) return '—';
+  const [y,m]=s.split('-');
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y;
+}
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function profitOf(m){ return ((+m.sell||0)-(+m.buy||0))*(+m.qty||0); }
+function toast(msg,dur=2400){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+/* ═══════════════════════════════════════════════════════
+   FILTER / SORT
+════════════════════════════════════════════════════════ */
+function tabFilter(m){
+  const st = expiryStatus(m.expiry);
+  if(currentTab==='supplier') return !!m.supplier;
+  if(currentTab==='store') return !!m.store;
+  if(currentTab==='expiring') return st==='expiring';
+  if(currentTab==='expired') return st==='expired';
+  return true;
+}
+function getFiltered(tab, supplierFilter){
+  const q = (document.getElementById('searchBox')||{value:''}).value.toLowerCase().trim();
+  return medicines.filter(m=>{
+    const st = expiryStatus(m.expiry);
+    const t = tab||currentTab;
+    if(t==='supplier' && !m.supplier) return false;
+    if(t==='store' && !m.store) return false;
+    if(t==='expiring' && st!=='expiring') return false;
+    if(t==='expired' && st!=='expired') return false;
+    if(supplierFilter && m.supplier!==supplierFilter) return false;
+    if(q){
+      const hay=[m.name,m.batch,m.supplier,m.store,m.notes,m.mfr,m.type].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function getSorted(list){
+  const s = sortCol || (document.getElementById('sortBy')||{value:'added'}).value;
+  return [...list].sort((a,b)=>{
+    let av,bv;
+    if(s==='name'||s==='type'||s==='batch'||s==='supplier'||s==='store'||s==='mfr'){av=a[s]||'';bv=b[s]||'';}
+    else if(s==='qty'||s==='qty_desc'){av=+a.qty||0;bv=+b.qty||0;}
+    else if(s==='buy'||s==='sell'){av=+a[s]||0;bv=+b[s]||0;}
+    else if(s==='profit'){av=profitOf(a);bv=profitOf(b);}
+    else if(s==='expiry'){av=a.expiry||'9999-99';bv=b.expiry||'9999-99';}
+    else if(s==='status'){av=expiryStatus(a.expiry);bv=expiryStatus(b.expiry);}
+    else{av=a.ts||0;bv=b.ts||0;}
+    if(typeof av==='string') return sortDir*(av.localeCompare(bv));
+    return sortDir*(av-bv);
+  });
+}
+function colSort(col){
+  if(sortCol===col) sortDir*=-1; else{sortCol=col;sortDir=1;}
+  document.querySelectorAll('th').forEach(th=>{
+    th.classList.remove('sorted');
+    const a=th.querySelector('.sort-arrow');
+    if(a) a.textContent='↕';
+  });
+  const ths=[...document.querySelectorAll('th')];
+  const cols=['name','type','batch','qty','expiry','buy','sell','profit','supplier','store','status'];
+  const idx=cols.indexOf(col);
+  if(idx>-1&&ths[idx]){
+    ths[idx].classList.add('sorted');
+    const a=ths[idx].querySelector('.sort-arrow');
+    if(a) a.textContent=sortDir===1?'↑':'↓';
+  }
+  renderTable();
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER
+════════════════════════════════════════════════════════ */
+function renderMetrics(){
+  const all = medicines;
+  const total = all.length;
+  const expired = all.filter(m=>expiryStatus(m.expiry)==='expired').length;
+  const expiring = all.filter(m=>expiryStatus(m.expiry)==='expiring').length;
+  const totalProfit = all.reduce((s,m)=>s+profitOf(m),0);
+  const totalValue = all.reduce((s,m)=>s+((+m.buy||0)*(+m.qty||0)),0);
+  document.getElementById('metricsRow').innerHTML = `
+    <div class="mc"><div class="lbl">Total medicines</div><div class="val green">${total}</div></div>
+    <div class="mc"><div class="lbl">Expiring ≤ 90 days</div><div class="val amber">${expiring}</div></div>
+    <div class="mc"><div class="lbl">Expired</div><div class="val red">${expired}</div></div>
+    <div class="mc"><div class="lbl">Stock value (₹)</div><div class="val blue">₹${totalValue.toLocaleString('en-IN',{maximumFractionDigits:0})}</div></div>
+    <div class="mc"><div class="lbl">Estimated profit (₹)</div><div class="val ${totalProfit>=0?'green':'red'}">₹${totalProfit.toLocaleString('en-IN',{maximumFractionDigits:0})}</div></div>
+  `;
+}
+
+function renderTable(){
+  const list = getSorted(getFiltered());
+  const tbody = document.getElementById('tableBody');
+  const emptyMsg = document.getElementById('emptyMsg');
+  if(!list.length){ tbody.innerHTML=''; emptyMsg.style.display='block'; return; }
+  emptyMsg.style.display='none';
+  tbody.innerHTML = list.map(m=>{
+    const st = expiryStatus(m.expiry);
+    const bc = st==='expired'?'badge-exp':st==='expiring'?'badge-warn':'badge-ok';
+    const bt = st==='expired'?'Expired':st==='expiring'?'Expiring soon':'OK';
+    const profit = profitOf(m);
+    const profitStr = (profit>=0?'+':'-')+'₹'+Math.abs(profit).toFixed(2);
+    const profitCls = profit>=0?'profit-pos':'profit-neg';
+    return `<tr>
+      <td class="name-cell"><strong>${esc(m.name)}</strong>${m.mfr?'<div class="note-txt">'+esc(m.mfr)+'</div>':''}${m.notes?'<div class="note-txt">'+esc(m.notes)+'</div>':''}</td>
+      <td>${esc(m.type||'—')}</td>
+      <td class="mono">${esc(m.batch||'—')}</td>
+      <td class="qty-cell">${m.qty||0}</td>
+      <td style="white-space:nowrap">${fmtMonth(m.expiry)}</td>
+      <td>${m.buy?'₹'+parseFloat(m.buy).toFixed(2):'—'}</td>
+      <td>${m.sell?'₹'+parseFloat(m.sell).toFixed(2):'—'}</td>
+      <td class="${m.buy&&m.sell?profitCls:''}">${m.buy&&m.sell?profitStr:'—'}</td>
+      <td>${esc(m.supplier||'—')}</td>
+      <td>${esc(m.store||'—')}</td>
+      <td><span class="badge ${bc}">${bt}</span></td>
+      <td class="no-print"><div class="acts">
+        <button class="btn-icon" title="Edit" onclick="editMed('${m.id}')">✏</button>
+        <button class="btn-icon btn-danger" title="Delete" onclick="deleteMed('${m.id}')">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+  renderMetrics();
+  updateTabCounts();
+}
+
+function updateTabCounts(){
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(t=>{
+    const tab = t.dataset.tab;
+    const count = medicines.filter(m=>{
+      if(tab==='all') return true;
+      if(tab==='supplier') return !!m.supplier;
+      if(tab==='store') return !!m.store;
+      if(tab==='expiring') return expiryStatus(m.expiry)==='expiring';
+      if(tab==='expired') return expiryStatus(m.expiry)==='expired';
+    }).length;
+    const base = tab==='all'?'All medicines':tab==='supplier'?'From supplier':tab==='store'?'To medical store':tab==='expiring'?'⚠ Expiring soon':'✕ Expired';
+    t.textContent = base+' ('+count+')';
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   TAB
+════════════════════════════════════════════════════════ */
+function switchTab(el){
+  currentTab = el.dataset.tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+/* ═══════════════════════════════════════════════════════
+   ADD / EDIT MODAL
+════════════════════════════════════════════════════════ */
+function showModal(id){
+  editId = id||null;
+  const m = id ? medicines.find(x=>x.id===id) : null;
+  document.getElementById('modalTitle').textContent = m ? 'Edit medicine' : 'Add medicine';
+  ['name','batch','supplier','store','notes','mfr'].forEach(k=>document.getElementById('f_'+k).value=m?.[k]||'');
+  document.getElementById('f_type').value = m?.type||'Tablet';
+  document.getElementById('f_qty').value = m?.qty||'';
+  document.getElementById('f_expiry').value = m?.expiry||'';
+  document.getElementById('f_buy').value = m?.buy||'';
+  document.getElementById('f_sell').value = m?.sell||'';
+  document.getElementById('f_recDate').value = m?.recDate||'';
+  document.getElementById('f_dispDate').value = m?.dispDate||'';
+  document.getElementById('modalBg').style.display='flex';
+  setTimeout(()=>document.getElementById('f_name').focus(),60);
+}
+function closeModal(){ document.getElementById('modalBg').style.display='none'; editId=null; }
+
+function saveMedicine(){
+  const name = document.getElementById('f_name').value.trim();
+  const qty = document.getElementById('f_qty').value.trim();
+  const expiry = document.getElementById('f_expiry').value.trim();
+  if(!name){ alert('Medicine name is required.'); return; }
+  if(!qty){ alert('Quantity is required.'); return; }
+  if(!expiry){ alert('Expiry date is required.'); return; }
+  const med = {
+    id: editId||uid(), ts: editId ? (medicines.find(m=>m.id===editId)?.ts||Date.now()) : Date.now(),
+    name, qty:+qty, type:document.getElementById('f_type').value,
+    batch:document.getElementById('f_batch').value.trim(),
+    expiry, mfr:document.getElementById('f_mfr').value.trim(),
+    buy:document.getElementById('f_buy').value.trim(),
+    sell:document.getElementById('f_sell').value.trim(),
+    supplier:document.getElementById('f_supplier').value.trim(),
+    store:document.getElementById('f_store').value.trim(),
+    recDate:document.getElementById('f_recDate').value,
+    dispDate:document.getElementById('f_dispDate').value,
+    notes:document.getElementById('f_notes').value.trim()
+  };
+  if(editId){ const i=medicines.findIndex(m=>m.id===editId); if(i>-1)medicines[i]=med; }
+  else medicines.unshift(med);
+  save(); closeModal(); renderTable();
+  toast(editId?'Medicine updated ✓':'Medicine added ✓');
+}
+
+function editMed(id){ showModal(id); }
+function deleteMed(id){
+  if(!confirm('Delete this medicine record? This cannot be undone.')) return;
+  medicines = medicines.filter(m=>m.id!==id);
+  save(); renderTable(); toast('Deleted ✓');
+}
+
+/* ═══════════════════════════════════════════════════════
+   BACKUP / RESTORE
+════════════════════════════════════════════════════════ */
+function backupData(){
+  const blob = new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),count:medicines.length,medicines},null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'medstock-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  toast('Backup downloaded ✓');
+}
+function restoreData(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      const list=data.medicines||data;
+      if(!Array.isArray(list)) throw new Error('Invalid format');
+      if(!confirm('Replace all data with '+list.length+' records from backup?')) return;
+      medicines=list; save(); renderTable();
+      toast('Restored '+list.length+' records ✓');
+    }catch(err){ alert('Invalid backup file: '+err.message); }
+    e.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+/* ═══════════════════════════════════════════════════════
+   REPORT & PRINT
+════════════════════════════════════════════════════════ */
+function showReportModal(){
+  const suppliers = [...new Set(medicines.map(m=>m.supplier).filter(Boolean))].sort();
+  const sel = document.getElementById('repSupplierFilter');
+  sel.innerHTML = '<option value="">All suppliers</option>'+suppliers.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  document.getElementById('reportModalBg').style.display='flex';
+}
+function closeReportModal(){ document.getElementById('reportModalBg').style.display='none'; }
+function selectReport(el){
+  document.querySelectorAll('.report-option').forEach(r=>r.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedReport = el.dataset.rep;
+}
+
+function getReportData(){
+  const supplierFilter = document.getElementById('repSupplierFilter').value;
+  return getSorted(getFiltered(selectedReport, supplierFilter));
+}
+
+function doPrint(){
+  const list = getReportData();
+  const reportNames = {all:'Full Inventory',supplier:'Supplier Receipts',store:'Store Dispatches',expiring:'Expiring Soon',expired:'Expired Stock',profit:'Profit Summary'};
+  const supplierFilter = document.getElementById('repSupplierFilter').value;
+  const meta = [
+    'Report: '+reportNames[selectedReport],
+    'Date: '+new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}),
+    'Records: '+list.length,
+    supplierFilter?'Supplier: '+supplierFilter:''
+  ].filter(Boolean).join(' | ');
+  document.getElementById('printMeta').textContent = meta;
+
+  // Temporarily override current tab for printing
+  const prevTab = currentTab;
+  currentTab = selectedReport;
+  document.getElementById('searchBox').value='';
+  renderTable();
+
+  closeReportModal();
+  setTimeout(()=>{
+    window.print();
+    currentTab = prevTab;
+    renderTable();
+  },200);
+}
+
+function downloadCSV(){
+  const list = getReportData();
+  const headers = ['Name','Type','Batch','Qty','Expiry','Purchase Price (₹)','Sell Price (₹)','Profit (₹)','Supplier','Medical Store','Manufacturer','Received Date','Dispatch Date','Status','Notes'];
+  const rows = list.map(m=>{
+    const st = expiryStatus(m.expiry);
+    const statusTxt = st==='expired'?'Expired':st==='expiring'?'Expiring soon':'OK';
+    const profit = profitOf(m);
+    return [m.name,m.type,m.batch,m.qty,fmtMonth(m.expiry),m.buy||'',m.sell||'',m.buy&&m.sell?profit.toFixed(2):'',m.supplier||'',m.store||'',m.mfr||'',m.recDate||'',m.dispDate||'',statusTxt,m.notes||''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',');
+  });
+  const csv = [headers.join(','),...rows].join('\n');
+  const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='medstock-report-'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  toast('CSV exported ✓');
+  closeReportModal();
+}
+
+/* ═══════════════════════════════════════════════════════
+   PWA — SERVICE WORKER + INSTALL
+════════════════════════════════════════════════════════ */
+let deferredPrompt = null;
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').then(reg=>{
+      console.log('SW registered, scope:', reg.scope);
+    }).catch(err=>console.warn('SW registration failed:', err));
+  });
+}
+
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault(); deferredPrompt=e;
+  document.getElementById('installBanner').classList.add('visible');
+});
+window.addEventListener('appinstalled', ()=>{
+  document.getElementById('installBanner').classList.remove('visible');
+  toast('MedStock installed! 🎉');
+});
+
+function installApp(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; });
+}
+
+/* offline indicator */
+function updateOnline(){
+  const b = document.getElementById('offlineBadge');
+  if(navigator.onLine){ b.classList.remove('visible'); }
+  else { b.classList.add('visible'); }
+}
+window.addEventListener('online', updateOnline);
+window.addEventListener('offline', updateOnline);
+updateOnline();
+
+/* keyboard shortcut: Ctrl+N = new medicine */
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='n'){ e.preventDefault(); showModal(); }
+  if(e.key==='Escape'){ closeModal(); closeReportModal(); }
+});
+
+/* ── Boot ── */
+load(); renderMetrics(); renderTable();
+</script>
+</body>
+</html>
